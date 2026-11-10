@@ -20,21 +20,28 @@ import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
 import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.CommandSwerveDrivetrain;
 
+/**
+ * כאן "מרכיבים" את הרובוט: יוצרים את כל המערכות ומחברים אותן לכפתורים בשלט.
+ */
 public class RobotContainer {
+    // מהירות מקסימלית של הרובוט (מטר/שנייה) ומהירות סיבוב מקסימלית (רדיאנים/שנייה)
     private double MaxSpeed = 1.0 * TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
     private double MaxAngularRate = RotationsPerSecond.of(0.75).in(RadiansPerSecond); // 3/4 of a rotation per second max angular velocity
 
     /* Setting up bindings for necessary control of the swerve drive platform */
+    // "בקשות" לסוורב - כל אחת היא דרך אחרת לנהוג:
+    // FieldCentric = נהיגה יחסית למגרש ("קדימה" בשלט = קדימה במגרש, לא משנה לאן הרובוט פונה)
     private final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
             .withDeadband(MaxSpeed * 0.1).withRotationalDeadband(MaxAngularRate * 0.1) // Add a 10% deadband
             .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
-    private final SwerveRequest.SwerveDriveBrake brake = new SwerveRequest.SwerveDriveBrake();
-    private final SwerveRequest.PointWheelsAt point = new SwerveRequest.PointWheelsAt();
+    private final SwerveRequest.SwerveDriveBrake brake = new SwerveRequest.SwerveDriveBrake(); // גלגלים ב-X, הרובוט נעמד במקום
+    private final SwerveRequest.PointWheelsAt point = new SwerveRequest.PointWheelsAt();       // מכוון את כל הגלגלים לזווית אחת
 
-    private final Telemetry logger = new Telemetry(MaxSpeed);
+    private final Telemetry logger = new Telemetry(MaxSpeed); // שולח נתוני נסיעה לדשבורד ולוגים
 
-    private final CommandPS5Controller joystick = new CommandPS5Controller(0);
+    private final CommandPS5Controller joystick = new CommandPS5Controller(0); // שלט PS5 בפורט 0
 
+    // הסוורב עצמו - נבנה מההגדרות ב-TunerConstants
     public final CommandSwerveDrivetrain drivetrain = TunerConstants.createDrivetrain();
 
     public RobotContainer() {
@@ -44,6 +51,7 @@ public class RobotContainer {
     private void configureBindings() {
         // Note that X is defined as forward according to WPILib convention,
         // and Y is defined as to the left according to WPILib convention.
+        // פקודת ברירת המחדל: ג'ויסטיק שמאלי = נסיעה לכל כיוון, ג'ויסטיק ימני = סיבוב
         drivetrain.setDefaultCommand(
             // Drivetrain will execute this command periodically
             drivetrain.applyRequest(() ->
@@ -55,16 +63,18 @@ public class RobotContainer {
 
         // Idle while the robot is disabled. This ensures the configured
         // neutral mode is applied to the drive motors while disabled.
+        // כשהרובוט ב-Disable - המנועים לא מקבלים כוח
         final var idle = new SwerveRequest.Idle();
         RobotModeTriggers.disabled().whileTrue(
             drivetrain.applyRequest(() -> idle).ignoringDisable(true)
         );
-        // Reset the field-centric heading on left bumper press.
+        // לחיצה על ה-Touchpad: "מאפס" את הכיוון - לאן שהרובוט פונה עכשיו זה "קדימה"
         joystick.touchpad().onTrue(drivetrain.runOnce(drivetrain::seedFieldCentric));
 
-        drivetrain.registerTelemetry(logger::telemeterize);
+        drivetrain.registerTelemetry(logger::telemeterize); // מחבר את ה-Telemetry לסוורב
     }
 
+    // האוטונומי: מאפס כיוון, נוסע קדימה לאט (0.5 מ'/ש') 5 שניות, ועוצר
     public Command getAutonomousCommand() {
         // Simple drive forward auton
         final var idle = new SwerveRequest.Idle();
