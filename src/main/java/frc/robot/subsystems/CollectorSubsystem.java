@@ -12,8 +12,10 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 
+import edu.wpi.first.wpilibj.DigitalInput;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 
 /**
@@ -22,30 +24,59 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 public class CollectorSubsystem extends SubsystemBase {
 
   // ---------------- CAN ----------------
-  // TODO: לשים כאן את מספרי ה-CAN האמיתיים (לבדוק ב-Phoenix Tuner X)
-  private static final int EXTEND_MOTOR_ID = 9;   // המנוע שפותח/סוגר את הזרוע
-  private static final int ROLLER_MOTOR_ID = 10;  // המנוע של הרולרים
-  private static final CANBus CAN_BUS = CANBus.roboRIO(); // אם המנועים על ה-CANivore - להחליף
+  private static final int EXTEND_MOTOR_ID = 55;  // המנוע שפותח/סוגר את הזרוע
+  private static final int LEFT_ROLLER_ID = 50;   // רולר שמאלי
+  private static final int RIGHT_ROLLER_ID = 51;  // רולר ימני
+  private static final CANBus CAN_BUS = new CANBus("subsystems"); // ה-CANivore של כל מה שלא סוורב
 
   // ---------------- יחס העברה של הזרוע ----------------
   // פלנטרי 5:1 -> גלגלי שיניים 40:40 -> פולי 18:42 -> גלגל שיניים 36 שיניים DP 10 על מסילה
   private static final double GEAR_REDUCTION = 5.0 * (40.0 / 40.0) * (42.0 / 18.0); // = 11.667 סיבובי מנוע לסיבוב גלגל
   private static final double PINION_PITCH_DIAMETER_METERS = (36.0 / 10.0) * 0.0254;  // קוטר: 3.6 אינץ' = 0.09144 מ'
   private static final double METERS_PER_PINION_ROTATION = Math.PI * PINION_PITCH_DIAMETER_METERS; // היקף: 0.2873 מ'
-  /** כמה סיבובי מנוע = מטר אחד של תזוזה (40.61). */
-  private static final double MOTOR_ROTATIONS_PER_METER = GEAR_REDUCTION / METERS_PER_PINION_ROTATION;
+  /** לפי החישוב: 40.61 סיבובי מנוע למטר. אבל במדידה זה לא יצא נכון, ראו למטה. */
+  private static final double CALCULATED_ROTATIONS_PER_METER = GEAR_REDUCTION / METERS_PER_PINION_ROTATION;
 
   // ---------------- גבולות הזרוע (במטרים) ----------------
   public static final double FULL_TRAVEL_METERS = 0.5226040819; // כל התזוזה של המסילה
-  public static final double MAX_EXTENSION_METERS = 0.51; // עוצרים בערך 1 ס"מ לפני הקצה
-  public static final double MIN_EXTENSION_METERS = 0.0;  // סגור לגמרי
+
+  // מדידה ברובוט: בפתיחה מלאה Tuner X הראה 0.336426 (עם החישוב הישן), במקום 0.5226.
+  // אז מתקנים לפי המדידה: ~26.1 סיבובי מנוע למטר
+  private static final double MEASURED_POSITION_AT_FULL_OPEN = 0.336426;
+  /** כמה סיבובי מנוע = מטר אחד של תזוזה (לפי המדידה). */
+  private static final double MOTOR_ROTATIONS_PER_METER =
+      CALCULATED_ROTATIONS_PER_METER * MEASURED_POSITION_AT_FULL_OPEN / FULL_TRAVEL_METERS;
+  // נמדד ברובוט: סגור לגמרי = 0.002, פתוח לגמרי = 0.524. עוצרים קצת לפני כל קצה
+  public static final double MAX_EXTENSION_METERS = 0.55; // ~9 מ"מ לפני הקצה הפתוח
+  public static final double MIN_EXTENSION_METERS = -0.04; // ~13 מ"מ לפני הקצה הסגור
+
+  // ---------------- חיישן סגירה (REV Magnetic Limit Switch) ----------------
+  private static final int CLOSED_SWITCH_DIO = 5; // פורט DIO ב-roboRIO 
+  /** אצל REV המגע יורד ל-0 כשהמגנט מולו. אם זה הפוך אצלכם - לשנות ל-false. */
+  private static final boolean SWITCH_PRESSED_WHEN_LOW = true;
+  /** איפה הזרוע נמצאת ברגע שהחיישן נדלק (במטרים). */
+  private static final double SWITCH_POSITION_METERS = 0.002;
+
+  /** כמה זמן מקסימום נותנים לזרוע לזוז לפני שמוותרים (שניות). */
+  private static final double MOVE_TIMEOUT_SECONDS = 2.0;
 
   // ---------------- מתח לרולרים ----------------
   private static final double INTAKE_VOLTS = 8.0;  // הכנסת כדורים
   private static final double EJECT_VOLTS = -6.0;  // הוצאת כדורים
 
+  /** מה ביקשנו בלחיצה האחרונה על כפתור ההחלפה. מתחילים סגור. */
+  private boolean openRequested = false;
+
   private final TalonFX extendMotor = new TalonFX(EXTEND_MOTOR_ID, CAN_BUS);
-  private final TalonFX rollerMotor = new TalonFX(ROLLER_MOTOR_ID, CAN_BUS);
+  private final TalonFX leftRoller = new TalonFX(LEFT_ROLLER_ID, CAN_BUS);
+  private final TalonFX rightRoller = new TalonFX(RIGHT_ROLLER_ID, CAN_BUS);
+
+  /** המתח האחרון שנתנו לרולרים. משמש כדי לדעת באיזה כיוון הם רצים עכשיו. */
+  private double rollerVolts = 0.0;
+
+  private final DigitalInput closedSwitch = new DigitalInput(CLOSED_SWITCH_DIO);
+  /** המצב של החיישן בפעם הקודמת, כדי לזהות את הרגע שהוא נדלק. */
+  private boolean switchWasPressed = false;
 
   // "בקשות" שליטה - יוצרים פעם אחת ומשנים רק את הערך (חוסך זיכרון)
   private final MotionMagicVoltage extendRequest = new MotionMagicVoltage(0); // לזוז למיקום בתנועה חלקה
@@ -74,7 +105,7 @@ public class CollectorSubsystem extends SubsystemBase {
 
     // קבועי השליטה (יחידות: מטרים). להתחיל עדין ולכוונן
     extendConfig.Slot0.kS = 0.25; // מתח שמתגבר על החיכוך
-    extendConfig.Slot0.kV = 4.9;  // מתח לכל 1 מ'/ש' (12V חלקי ~2.46 מ'/ש' מקסימום)
+    extendConfig.Slot0.kV = 3.1;  // מתח לכל 1 מ'/ש' (12V חלקי ~3.8 מ'/ש' מקסימום)
     extendConfig.Slot0.kP = 10;   // מתח לכל מטר של טעות במיקום
     extendConfig.Slot0.kD = 0;
 
@@ -90,20 +121,38 @@ public class CollectorSubsystem extends SubsystemBase {
     // מאפס את המיקום ל-0. חשוב: הזרוע חייבת להיות סגורה לגמרי כשהרובוט נדלק!
     extendMotor.setPosition(0);
 
-    // ===== הגדרות מנוע הרולרים =====
+    // ===== הגדרות מנועי הרולרים =====
     TalonFXConfiguration rollerConfig = new TalonFXConfiguration();
     rollerConfig.CurrentLimits.StatorCurrentLimit = 40;
     rollerConfig.CurrentLimits.StatorCurrentLimitEnable = true;
     // Coast = הרולרים ממשיכים להסתובב חופשי כשעוצרים
     rollerConfig.MotorOutput.NeutralMode = NeutralModeValue.Coast;
-    rollerMotor.getConfigurator().apply(rollerConfig);
+
+    // TODO: לבדוק ב-Tuner X שפלוס בשני הרולרים = הכנסת כדורים. אם אחד הפוך - להחליף לו את הכיוון
+    rollerConfig.MotorOutput.Inverted = InvertedValue.CounterClockwise_Positive;
+    leftRoller.getConfigurator().apply(rollerConfig);
+    // הימני מותקן הפוך לשמאלי (מראה), אז הופכים לו את הכיוון
+    rollerConfig.MotorOutput.Inverted = InvertedValue.Clockwise_Positive;
+    rightRoller.getConfigurator().apply(rollerConfig);
   }
 
   @Override
   public void periodic() {
-    // רץ 50 פעם בשנייה - מציג נתונים ב-SmartDashboard
+    // רץ 50 פעם בשנייה
+    boolean pressed = atClosedSwitch();
+    // ברגע שהחיישן נדלק - מאפסים את המיקום. ככה הזרוע מתקנת את עצמה
+    // גם אם הרובוט נדלק כשהיא לא הייתה סגורה, או אם החגורה החליקה
+    if (pressed && !switchWasPressed) {
+      extendMotor.setPosition(SWITCH_POSITION_METERS);
+    }
+    switchWasPressed = pressed;
+
+    SmartDashboard.putBoolean("Collector/closed switch", pressed);
+    // הערך הגולמי של הפין. אם הוא לא משתנה בכלל כשמקרבים מגנט - הבעיה בחיווט
+    SmartDashboard.putBoolean("Collector/switch raw", closedSwitch.get());
     SmartDashboard.putNumber("Collector/extension (m)", getExtensionMeters());
-    SmartDashboard.putNumber("Collector/roller volts", rollerMotor.getMotorVoltage().getValueAsDouble());
+    SmartDashboard.putNumber("Collector/left roller volts", leftRoller.getMotorVoltage().getValueAsDouble());
+    SmartDashboard.putNumber("Collector/right roller volts", rightRoller.getMotorVoltage().getValueAsDouble());
   }
 
   // ---------------- פעולות בסיסיות ----------------
@@ -114,25 +163,46 @@ public class CollectorSubsystem extends SubsystemBase {
     extendMotor.setControl(extendRequest.withPosition(safe));
   }
 
+  /**
+   * מפסיק לדחוף לכיוון היעד ומחזיק את הזרוע איפה שהיא נמצאת עכשיו.
+   * בלי זה, אם משהו חוסם (למשל כדורים), המנוע ממשיך לדחוף נגד החסימה ושורק.
+   */
+  public void holdHere() {
+    extendMotor.setControl(extendRequest.withPosition(getExtensionMeters()));
+  }
+
+  /** האם החיישן המגנטי מזהה שהזרוע סגורה. */
+  public boolean atClosedSwitch() {
+    return SWITCH_PRESSED_WHEN_LOW != closedSwitch.get();
+  }
+
   /** כמה הזרוע פתוחה עכשיו, במטרים. */
   public double getExtensionMeters() {
     return extendMotor.getPosition().getValueAsDouble();
   }
 
-  /** האם הזרוע הגיעה למיקום (בטווח של 1 ס"מ). */
+  /** האם הזרוע הגיעה למיקום (בטווח של 1.5 ס"מ). */
   public boolean atExtension(double meters) {
-    return Math.abs(getExtensionMeters() - meters) < 0.01;
+    return Math.abs(getExtensionMeters() - meters) < 0.015;
   }
 
+  /** נותן את אותו מתח לשני הרולרים. */
   public void setRollerVolts(double volts) {
-    rollerMotor.setControl(rollerRequest.withOutput(volts));
+    rollerVolts = volts;
+    leftRoller.setControl(rollerRequest.withOutput(volts));
+    rightRoller.setControl(rollerRequest.withOutput(volts));
+  }
+
+  /** המתח שהרולרים מקבלים עכשיו. האינדקסר עוקב אחרי זה. */
+  public double getRollerVolts() {
+    return rollerVolts;
   }
 
   public void stopRollers() {
     setRollerVolts(0);
   }
 
-  // ---------------- פקודות (לחבר לכפתורים) ----------------
+
 
   /** כל עוד לוחצים: פותח את הזרוע ומסובב רולרים. כשעוזבים: עוצר וסוגר. */
   public Command collect() {
@@ -150,15 +220,78 @@ public class CollectorSubsystem extends SubsystemBase {
     return runEnd(() -> setRollerVolts(EJECT_VOLTS), this::stopRollers);
   }
 
-  /** פותח את הזרוע עד הסוף (הפקודה נגמרת כשהיא מגיעה). */
+  /**
+   * פותח את הזרוע עד הסוף. נגמר כשהיא מגיעה, או אחרי הטיימאאוט.
+   * הטיימאאוט חשוב: בלעדיו, אם הזרוע נעצרת קצת לפני היעד הפקודה נתקעת,
+   * ואז לחיצות הבאות על הכפתור לא עושות כלום עד Disable.
+   */
   public Command open() {
     return run(() -> setExtension(MAX_EXTENSION_METERS))
-        .until(() -> atExtension(MAX_EXTENSION_METERS));
+        .until(() -> atExtension(MAX_EXTENSION_METERS))
+        .withTimeout(MOVE_TIMEOUT_SECONDS)
+        .finallyDo(this::holdHere); // בסוף - מפסיק לדחוף
   }
 
-  /** סוגר את הזרוע עד הסוף (הפקודה נגמרת כשהיא מגיעה). */
+  /** סוגר את הזרוע עד הסוף (נגמר כשהיא מגיעה, או אחרי הטיימאאוט). */
   public Command close() {
     return run(() -> setExtension(MIN_EXTENSION_METERS))
-        .until(() -> atExtension(MIN_EXTENSION_METERS));
+        .until(() -> atExtension(MIN_EXTENSION_METERS) || atClosedSwitch())
+        .withTimeout(MOVE_TIMEOUT_SECONDS)
+        .finallyDo(this::holdHere); // בסוף - מפסיק לדחוף
+  }
+
+  /** פותח את הזרוע ומפעיל רולרים ואינדקסר במתח שנתנו. הם ממשיכים לרוץ גם אחרי הפתיחה. */
+  public Command openAndRun(double volts) {
+    return runOnce(() -> {
+      openRequested = true;
+      setRollerVolts(volts);
+    }).andThen(open());
+  }
+
+  /** פותח ומתחיל לאסוף. */
+  public Command openAndStart() {
+    return openAndRun(INTAKE_VOLTS);
+  }
+
+  /** סוגר את הזרוע, ורק כשהיא סגורה מכבה את הרולרים ואת האינדקסר. */
+  public Command closeAndStop() {
+    return runOnce(() -> openRequested = false)
+        .andThen(close())
+        .andThen(runOnce(this::stopRollers));
+  }
+
+  /**
+   * ההיגיון של שני כפתורי ההחלפה.
+   * סגור -> פותח ומפעיל בכיוון שביקשו.
+   * פתוח באותו כיוון -> סוגר ומכבה (לחיצה שנייה על אותו כפתור).
+   * פתוח בכיוון ההפוך -> רק מחליף כיוון, בלי לסגור.
+   * מסתמך על מה שביקשנו ולא על המיקום, כדי שכדור תקוע לא יבלבל את הקוד.
+   *
+   * הכול נבנה פעם אחת כשהרובוט עולה, ורק התנאים נבדקים בלחיצה.
+   * חשוב: בנייה תוך כדי משחק לקחה 0.3 שניות והקפיצה את זמן הלולאה.
+   */
+  private Command buildToggle(double volts) {
+    return Commands.either(
+        Commands.either(
+            closeAndStop(),                        // אותו כיוון -> סוגר ומכבה
+            runOnce(() -> setRollerVolts(volts)),  // כיוון הפוך -> רק מחליף
+            () -> Math.signum(rollerVolts) == Math.signum(volts)
+        ),
+        openAndRun(volts),                         // סגור -> פותח ומפעיל
+        () -> openRequested
+    );
+  }
+
+  private final Command collectToggle = buildToggle(INTAKE_VOLTS);
+  private final Command ejectToggle = buildToggle(EJECT_VOLTS);
+
+  /** L2: איסוף. לחיצה פותחת ומושכת כדורים פנימה, לחיצה נוספת סוגרת. */
+  public Command toggle() {
+    return collectToggle;
+  }
+
+  /** R2: פליטה. אותו דבר, רק שהרולרים והאינדקסר מסתובבים הפוך. */
+  public Command toggleEject() {
+    return ejectToggle;
   }
 }

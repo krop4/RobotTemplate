@@ -13,12 +13,12 @@ import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
-import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
-import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
 
 import frc.robot.generated.TunerConstants;
+import frc.robot.subsystems.CollectorSubsystem;
 import frc.robot.subsystems.CommandSwerveDrivetrain;
+import frc.robot.subsystems.IndexerSubsystem;
 
 /**
  * כאן "מרכיבים" את הרובוט: יוצרים את כל המערכות ומחברים אותן לכפתורים בשלט.
@@ -44,6 +44,12 @@ public class RobotContainer {
     // הסוורב עצמו - נבנה מההגדרות ב-TunerConstants
     public final CommandSwerveDrivetrain drivetrain = TunerConstants.createDrivetrain();
 
+    // מערכת האיסוף (זרוע + רולרים)
+    public final CollectorSubsystem collector = new CollectorSubsystem();
+
+    // האינדקסר - מערכת נפרדת, אבל עוקב אחרי הרולרים של האיסוף
+    public final IndexerSubsystem indexer = new IndexerSubsystem();
+
     public RobotContainer() {
         configureBindings();
     }
@@ -68,6 +74,15 @@ public class RobotContainer {
         RobotModeTriggers.disabled().whileTrue(
             drivetrain.applyRequest(() -> idle).ignoringDisable(true)
         );
+
+        // האינדקסר רץ תמיד בכיוון של הרולרים, ועוצר כשהם עוצרים
+        indexer.setDefaultCommand(indexer.follow(collector::getRollerVolts));
+
+        // L2: איסוף - פותח ומושך כדורים פנימה. לחיצה נוספת סוגרת
+        joystick.L2().onTrue(collector.toggle());
+        // R2: פליטה - אותו דבר, רק שהרולרים והאינדקסר מסתובבים הפוך
+        joystick.R2().onTrue(collector.toggleEject());
+
         // לחיצה על ה-Touchpad: "מאפס" את הכיוון - לאן שהרובוט פונה עכשיו זה "קדימה"
         joystick.touchpad().onTrue(drivetrain.runOnce(drivetrain::seedFieldCentric));
 
