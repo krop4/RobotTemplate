@@ -185,3 +185,6 @@ compile_commands.json
 
 # Eclipse generated file for annotation processors
 .factorypath
+
+# Team checklist - kept locally only (has the radio password)
+docs/competition-checklist.html
