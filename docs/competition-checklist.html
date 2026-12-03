@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>הכנת מחשב לתחרות</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Assistant:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical pit-crew checklist, calm and exact.
+   IDEA: the laminated checklist taped to the pit cart, with hazard-tape edge.
+   PICTURE: the checklist itself, with a big live progress counter.
+   COLOUR and TYPE: white ground, near-black ink, safety orange accent; Rubik titles, Assistant body.
+   LAYOUT: one column of numbered stages, controls table, troubleshooting. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141414);--ink:light-dark(#151515,#f1efeb);--sub:light-dark(#585858,#b3afa8);
+--line:light-dark(#e4e2de,#2d2c2a);--card:light-dark(#f6f5f2,#1d1c1b);--acc:#ff5a1f;--accInk:light-dark(#c23a07,#ff8a5c);--ok:light-dark(#1f7a3c,#5fd38a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Assistant,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+.tape{height:14px;background:repeating-linear-gradient(-45deg,var(--acc) 0 16px,#151515 16px 32px)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:900px;margin:0 auto}
+h1,h2,h3{font-family:Rubik,Assistant,sans-serif;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+h2{font-size:26px;font-weight:700;margin-bottom:14px}
+.lead{color:var(--sub);margin:10px 0 0;max-width:62ch}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}
+.meter{text-align:center;border:2px solid var(--ink);border-radius:14px;padding:14px 22px;min-width:150px}
+.meter b{display:block;font:800 clamp(40px,6vw,56px)/1 Rubik,sans-serif;font-variant-numeric:tabular-nums}
+.meter span{color:var(--sub);font-size:14px}
+.bar{height:8px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.facts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.facts div{background:var(--card);border-radius:10px;padding:8px 14px}
+.facts small{display:block;color:var(--sub);font-size:13px}
+.facts strong{font:700 19px Rubik,sans-serif;direction:ltr;unicode-bidi:isolate}
+.stage{border-top:2px solid var(--ink);padding-top:22px;margin-top:34px}
+.stage .when{display:inline-block;background:var(--acc);color:#fff;font:700 14px Rubik,sans-serif;border-radius:6px;padding:2px 10px;margin-bottom:10px}
+ol.list{list-style:none;margin:0;padding:0}
+ol.list li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+ol.list li:last-child{border-bottom:0}
+input[type=checkbox]{appearance:none;width:28px;height:28px;border:2px solid var(--ink);border-radius:7px;margin:0;cursor:pointer;display:grid;place-content:center;background:var(--bg)}
+input[type=checkbox]::after{content:"";width:12px;height:7px;border-inline-start:3px solid #fff;border-bottom:3px solid #fff;transform:rotate(-45deg) translate(1px,-2px);opacity:0}
+input[type=checkbox]:checked{background:var(--ok);border-color:var(--ok)}
+input[type=checkbox]:checked::after{opacity:1}
+input[type=checkbox]:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+li.done h3{text-decoration:line-through;color:var(--sub)}
+ol.list h3{font-size:19px;font-weight:700;padding-top:2px}
+ol.list p{margin:4px 0 0;color:var(--sub)}
+.must{color:var(--accInk);font-weight:700}
+a{color:var(--accInk);text-underline-offset:3px}
+.cmd{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.cmd code{direction:ltr;unicode-bidi:isolate;display:block;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:14px/1.4 Consolas,"Courier New",monospace;overflow-wrap:anywhere;flex:1 1 280px;text-align:left}
+button{font:600 15px Assistant,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--card)}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.warn{background:var(--card);border-inline-start:6px solid var(--acc);border-radius:10px;padding:16px 18px;margin-top:18px}
+.warn h3{font-size:19px;margin-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{text-align:start;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:700 14px Rubik,sans-serif;color:var(--sub)}
+td:first-child{white-space:nowrap;font-weight:700}
+.tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:40px;color:var(--sub);font-size:14px}
+@media(max-width:600px){.top{grid-template-columns:1fr}.meter{justify-self:start}
+table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--sub);font-weight:600}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="tape" aria-hidden="true"></div>
+
+<header class="band">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>הכנת מחשב לתחרות</h1>
+        <p class="lead">כל מה שצריך להתקין ולבדוק כדי לנהוג ברובוט, לתקן קוד ולעשות Deploy ממחשב אחר. סמנו כל שלב כשהוא גמור — הסימונים נשמרים בדפדפן שלכם.</p>
+      </div>
+      <div class="meter" aria-live="polite">
+        <b id="count">0/0</b>
+        <span>שלבים גמורים</span>
+        <div class="bar"><i id="fill"></i></div>
+      </div>
+    </div>
+    <div class="facts">
+      <div><small>מספר קבוצה</small><strong>3211</strong></div>
+      <div><small>כתובת הרובוט</small><strong>10.32.11.2</strong></div>
+      <div><small>שנה / גרסה</small><strong>WPILib 2026</strong></div>
+      <div><small>ענף בגיטהאב</small><strong>collector-extension</strong></div>
+    </div>
+  </div>
+</header>
+
+<main class="band" style="padding-top:0">
+<div class="wrap">
+
+  <section class="stage">
+    <span class="when">בבית, עם אינטרנט</span>
+    <h2>1. התקנות</h2>
+    <ol class="list" id="s1">
+      <li><input type="checkbox" id="c-wpilib" aria-labelledby="t-wpilib"><div><h3 id="t-wpilib">WPILib 2026</h3><p><span class="must">חובה.</span> מתקין את VS Code, ‏Java ו-Elastic. <a href="https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-2/wpilib-setup.html">מדריך התקנה</a></p></div></li>
+      <li><input type="checkbox" id="c-ni" aria-labelledby="t-ni"><div><h3 id="t-ni">FRC Game Tools (Driver Station)</h3><p><span class="must">חובה כדי לנהוג.</span> מ-NI. ההורדה דורשת חשבון NI — מי שמתקין מתחבר בעצמו. <a href="https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-2/frc-game-tools.html">מדריך התקנה</a></p></div></li>
+      <li><input type="checkbox" id="c-git" aria-labelledby="t-git"><div><h3 id="t-git">Git או GitHub Desktop</h3><p><span class="must">חובה</span> כדי להוריד את הקוד. <a href="https://git-scm.com/downloads/win">Git</a> · <a href="https://desktop.github.com/">GitHub Desktop</a> (קל יותר למי שלא מכיר)</p></div></li>
+      <li><input type="checkbox" id="c-tuner" aria-labelledby="t-tuner"><div><h3 id="t-tuner">Phoenix Tuner X</h3><p>מומלץ. מ-Microsoft Store. לבדוק מנועים, לראות מהירויות ולאתר תקלות CAN. <a href="https://v6.docs.ctr-electronics.com/en/stable/docs/tuner/index.html">תיעוד</a></p></div></li>
+      <li><input type="checkbox" id="c-pp" aria-labelledby="t-pp"><div><h3 id="t-pp">PathPlanner</h3><p>רק אם רוצים לשנות מסלולי אוטונומי. אותה גרסה כמו בקוד: 2026.1.2. <a href="https://pathplanner.dev/home.html">אתר</a></p></div></li>
+    </ol>
+  </section>
+
+  <section class="stage">
+    <span class="when">בבית, עם אינטרנט</span>
+    <h2>2. הקוד</h2>
+    <ol class="list" id="s2">
+      <li><input type="checkbox" id="c-clone" aria-labelledby="t-clone"><div><h3 id="t-clone">להוריד את הקוד מגיטהאב</h3><p>הריפו: <a href="https://github.com/krop4/RobotTemplate/tree/collector-extension" class="ltr">github.com/krop4/RobotTemplate</a>, ענף <span class="ltr">collector-extension</span>. בטרמינל:</p>
+        <div class="cmd"><code id="clone">git clone -b collector-extension https://github.com/krop4/RobotTemplate.git</code><button type="button" data-copy="clone">העתקה</button></div></div></li>
+      <li><input type="checkbox" id="c-open" aria-labelledby="t-open"><div><h3 id="t-open">לפתוח בתוכנה הנכונה</h3><p>לפתוח את התיקייה <span class="ltr">RobotTemplate</span> ב-<b>2026 WPILib VS Code</b> (לא ב-VS Code רגיל). מספר הקבוצה כבר שמור בפרויקט.</p></div></li>
+      <li><input type="checkbox" id="c-build" aria-labelledby="t-build"><div><h3 id="t-build">Build אחד עם אינטרנט</h3><p><span class="must">הכי חשוב.</span> לחיצה ימנית על <span class="ltr">build.gradle</span> ← <b>Build Robot Code</b>, ולחכות ל-<span class="ltr">BUILD SUCCESSFUL</span>. זה מוריד את הספריות (Phoenix 6, ‏PathPlanner, ‏PhotonVision, ‏BLine). בתחרות אין אינטרנט — בלי השלב הזה ה-Deploy ייכשל.</p></div></li>
+      <li><input type="checkbox" id="c-deploy" aria-labelledby="t-deploy"><div><h3 id="t-deploy">Deploy ניסיון אחד</h3><p>מחוברים לרובוט ← <b>Deploy Robot Code</b>. אם עבד בבית — יעבוד בתחרות.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="stage">
+    <span class="when">לפני שהמחשב הישן עוזב</span>
+    <h2>3. מה להעביר מהמחשב הישן</h2>
+    <ol class="list" id="s3">
+      <li><input type="checkbox" id="c-push" aria-labelledby="t-push"><div><h3 id="t-push">כל השינויים בגיטהאב</h3><p>לוודא שהגרסה האחרונה הועלתה (commit + push), אחרת המחשב החדש יקבל קוד ישן.</p></div></li>
+      <li><input type="checkbox" id="c-elastic" aria-labelledby="t-elastic"><div><h3 id="t-elastic">סידור הדשבורד של Elastic</h3><p>הסידור שמור רק במחשב הישן. ב-Elastic: <b>File ← Export Layout</b>, ולהעביר את הקובץ. במחשב החדש: <b>File ← Open Layout</b>.</p></div></li>
+      <li><input type="checkbox" id="c-collab" aria-labelledby="t-collab"><div><h3 id="t-collab">הרשאה לגיטהאב (אם יתקנו קוד)</h3><p>מי שיעלה שינויים צריך להיות Collaborator בריפו: <b>Settings ← Collaborators ← Add people</b>, והוא מאשר את ההזמנה.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="stage">
+    <span class="when">לפני כל משחק</span>
+    <h2>4. בדיקה לפני משחק</h2>
+    <ol class="list" id="s4">
+      <li><input type="checkbox" id="c-arm" aria-labelledby="t-arm"><div><h3 id="t-arm">הזרוע של האיסוף סגורה לגמרי כשמדליקים</h3><p>הקוד מאפס את מיקום הזרוע ברגע שהוא עולה. זרוע פתוחה = כל המיקומים זזים.</p></div></li>
+      <li><input type="checkbox" id="c-batt" aria-labelledby="t-batt"><div><h3 id="t-batt">מצבר טעון לגמרי</h3><p>היו ניתוקים בגלל מתח שירד עד 6.3V. מצבר חלש = ניתוקים.</p></div></li>
+      <li><input type="checkbox" id="c-usb" aria-labelledby="t-usb"><div><h3 id="t-usb">השלטים בסדר הנכון</h3><p>ב-Driver Station, לשונית USB: שלט הנהיגה בפורט <b>0</b>, שלט הירי והאיסוף בפורט <b>1</b>. גוררים כדי להחליף.</p></div></li>
+      <li><input type="checkbox" id="c-auto" aria-labelledby="t-auto"><div><h3 id="t-auto">לבחור אוטונומי</h3><p>בדשבורד, ב-<span class="ltr">Auto Mode</span>. אם לא בוחרים — הרובוט לא יזוז באוטונומי.</p></div></li>
+      <li><input type="checkbox" id="c-laptop" aria-labelledby="t-laptop"><div><h3 id="t-laptop">המחשב על מטען, ובלי תוכנות מיותרות</h3><p>לסגור Chrome, ‏Discord ו-Tuner X בזמן משחק. מחשב על סוללה מאט את הרשת.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="stage">
+    <h2>כפתורים</h2>
+    <table class="stack">
+      <thead><tr><th>שלט</th><th>כפתור</th><th>מה קורה</th></tr></thead>
+      <tbody>
+        <tr><td>נהיגה (0)</td><td>ג'ויסטיק שמאל / ימין</td><td>נסיעה לכל כיוון / סיבוב</td></tr>
+        <tr><td>נהיגה (0)</td><td>Touchpad</td><td>"קדימה" = לאן שהרובוט פונה עכשיו</td></tr>
+        <tr><td>נהיגה (0)</td><td>L2</td><td>איסוף: פותח ומושך פנימה. לחיצה נוספת סוגרת</td></tr>
+        <tr><td>נהיגה (0)</td><td>R2</td><td>פליטה: פותח ומוציא החוצה. לחיצה נוספת סוגרת</td></tr>
+        <tr><td>נהיגה (0)</td><td>משולש</td><td>עוצר את הרולרים</td></tr>
+        <tr><td>ירי (1)</td><td>R2 (מחזיקים)</td><td>ירי מהאיסוף, 40 RPS</td></tr>
+        <tr><td>ירי (1)</td><td>L2 (מחזיקים)</td><td>ירי מהטראנץ, 41 RPS</td></tr>
+        <tr><td>ירי (1)</td><td>X (מחזיקים)</td><td>ירי לכיול — המהירות מ-<span class="ltr">Shooter/Target RPS</span> בדשבורד</td></tr>
+        <tr><td>ירי (1)</td><td>משולש (מחזיקים)</td><td>פימפום של האיסוף, עם רולרים פנימה</td></tr>
+      </tbody>
+    </table>
+    <p class="lead" style="font-size:15px">בירי: הגלגל מאיץ ← כשהוא ב-90% מהמהירות הקיקר מתחיל ← רבע שנייה אחריו האינדקסר והפימפום. עוזבים = הכול עוצר.</p>
+  </section>
+
+  <section class="stage">
+    <h2>כשמשהו לא עובד</h2>
+    <div class="warn"><h3>Deploy נכשל: "could not find roborio"</h3><p>הרובוט כבוי או לא מחוברים אליו. לבדוק שה-Driver Station מראה חיבור ירוק.</p></div>
+    <div class="warn"><h3>Build נכשל ומזכיר ספרייה או "offline"</h3><p>לא נעשה Build עם אינטרנט (שלב 2). להתחבר לאינטרנט ולעשות Build פעם אחת.</p></div>
+    <div class="warn"><h3>הקיקר לא מתחיל כשיורים</h3><p>הגלגל לא מגיע ל-90% מהמהירות. בדשבורד לבדוק <span class="ltr">Shooter/R1 RPS</span> וכו'. מצבר חלש מאט את ההאצה.</p></div>
+    <div class="warn"><h3>הרובוט מתנתק</h3><p>מצבר טעון, מחשב על מטען, לסגור תוכנות. אם ממשיך — לנסות עם כבל Ethernet או USB לרובוט.</p></div>
+    <div class="warn"><h3>אדום ב-VS Code אבל Build עובר</h3><p><span class="ltr">Ctrl+Shift+P</span> ← <b>Java: Clean Java Language Server Workspace</b> ← Restart and delete.</p></div>
+  </section>
+
+  <div class="tools">
+    <span>הסימונים נשמרים רק בדפדפן הזה.</span>
+    <button type="button" id="reset">לנקות את כל הסימונים</button>
+  </div>
+</div>
+</main>
+<div class="tape" aria-hidden="true"></div>
+
+<script>
+{
+  const KEY = 'pit-checklist-3211';
+  const boxes = [...document.querySelectorAll('ol.list input[type=checkbox]')];
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+
+  const update = () => {
+    let done = 0;
+    for (const b of boxes) {
+      b.closest('li').classList.toggle('done', b.checked);
+      if (b.checked) done++;
+    }
+    document.getElementById('count').textContent = done + '/' + boxes.length;
+    document.getElementById('fill').style.width = (boxes.length ? done / boxes.length * 100 : 0) + '%';
+  };
+  const save = () => {
+    const s = {};
+    for (const b of boxes) if (b.checked) s[b.id] = 1;
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+  };
+
+  for (const b of boxes) {
+    b.checked = !!saved[b.id];
+    b.addEventListener('change', () => { update(); save(); });
+  }
+  document.getElementById('reset').addEventListener('click', () => {
+    for (const b of boxes) b.checked = false;
+    update(); save();
+  });
+  for (const btn of document.querySelectorAll('[data-copy]')) {
+    btn.addEventListener('click', async () => {
+      const text = document.getElementById(btn.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(text); btn.textContent = 'הועתק'; }
+      catch (e) { btn.textContent = 'סמנו והעתיקו ידנית'; }
+      setTimeout(() => { btn.textContent = 'העתקה'; }, 2000);
+    });
+  }
+  update();
+}
+</script>
+</body>
+</html>
