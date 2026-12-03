@@ -335,7 +335,20 @@ public class CollectorSubsystem extends SubsystemBase {
         pump(PUMP_OPEN_METERS)
     ).repeatedly();
 
-    return growing.andThen(fullCycles)
-        .finallyDo(() -> setExtension(PUMP_OPEN_METERS));
+    // בזמן הפימפום הרולרים מסתובבים פנימה (איסוף).
+    // כשעוזבים - חוזרים למה שהם עשו לפני הפימפום (למשל עומדים, או ממשיכים לאסוף)
+    return runOnce(() -> {
+          rollerVoltsBeforePump = rollerVolts;
+          setRollerVolts(INTAKE_VOLTS);
+        })
+        .andThen(growing)
+        .andThen(fullCycles)
+        .finallyDo(() -> {
+          setExtension(PUMP_OPEN_METERS);
+          setRollerVolts(rollerVoltsBeforePump);
+        });
   }
+
+  /** המתח של הרולרים רגע לפני שהפימפום התחיל, כדי להחזיר אותו בסוף. */
+  private double rollerVoltsBeforePump = 0.0;
 }

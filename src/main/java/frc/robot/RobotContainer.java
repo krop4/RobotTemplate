@@ -135,7 +135,7 @@ public class RobotContainer {
         joystick2.R2().whileTrue(shootAt(() -> 40));
 
         //יורה מהטראנץ - המהירות כתובה כאן
-        joystick2.L2().whileTrue(shootAt(() -> 70));
+        joystick2.L2().whileTrue(shootAt(() -> 41));
 
         //מוסר חזק - לכיול: המהירות נלקחת מ-Shooter/Target RPS בדשבורד, ואפשר לשנות אותה בלי להעלות קוד
         joystick2.cross().whileTrue(shootAt(shooter::getTargetRps));
@@ -145,6 +145,7 @@ public class RobotContainer {
 
         // לחיצה על ה-Touchpad: "מאפס" את הכיוון - לאן שהרובוט פונה עכשיו זה "קדימה"
         joystick1.touchpad().onTrue(drivetrain.runOnce(drivetrain::seedFieldCentric));
+
 
         drivetrain.registerTelemetry(logger::telemeterize); // מחבר את ה-Telemetry לסוורב
     }
