@@ -11,6 +11,11 @@ import com.ctre.phoenix6.swerve.SwerveDrivetrainConstants;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 
+import com.pathplanner.lib.auto.AutoBuilder;
+import com.pathplanner.lib.config.PIDConstants;
+import com.pathplanner.lib.config.RobotConfig;
+import com.pathplanner.lib.controllers.PPHolonomicDriveController;
+
 import edu.wpi.first.math.Matrix;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
@@ -53,6 +58,10 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     // ===== SysId =====
     // בדיקות אוטומטיות שמזיזות את הרובוט ומודדות אותו, כדי למצוא ערכי PID/kV מדויקים.
     // לא צריך אותן לנהיגה רגילה.
+    // ===== PathPlanner =====
+    /** הבקשה שדרכה PathPlanner נוהג: מהירויות ביחס לרובוט + כוחות גלגלים. */
+    private final SwerveRequest.ApplyRobotSpeeds m_pathApplyRobotSpeeds = new SwerveRequest.ApplyRobotSpeeds();
+
     /* Swerve requests to apply during SysId characterization */
     private final SwerveRequest.SysIdSwerveTranslation m_translationCharacterization = new SwerveRequest.SysIdSwerveTranslation();
     private final SwerveRequest.SysIdSwerveSteerGains m_steerCharacterization = new SwerveRequest.SysIdSwerveSteerGains();
@@ -140,6 +149,7 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
         if (Utils.isSimulation()) {
             startSimThread();
         }
+        configureAutoBuilder();
     }
 
     /**
@@ -164,6 +174,7 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
         if (Utils.isSimulation()) {
             startSimThread();
         }
+        configureAutoBuilder();
     }
 
     /**
@@ -195,6 +206,44 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
         super(drivetrainConstants, odometryUpdateFrequency, odometryStandardDeviation, visionStandardDeviation, modules);
         if (Utils.isSimulation()) {
             startSimThread();
+        }
+        configureAutoBuilder();
+    }
+
+    /**
+     * מחבר את PathPlanner לסוורב. מסביר לו ארבעה דברים:
+     * איפה הרובוט נמצא, איך לאפס את המיקום, באיזו מהירות הוא נוסע עכשיו, ואיך לנהוג.
+     *
+     * ההגדרות הפיזיות (מסה, גלגלים, מודולות) נקראות מהקובץ שאפליקציית PathPlanner יוצרת.
+     * אם הקובץ עוד לא קיים, נרשמת שגיאה ב-Driver Station והרובוט ממשיך לעבוד כרגיל.
+     */
+    private void configureAutoBuilder() {
+        try {
+            var config = RobotConfig.fromGUISettings();
+            AutoBuilder.configure(
+                () -> getState().Pose,            // איפה הרובוט על המגרש
+                this::resetPose,                  // איך לקבוע מיקום בתחילת מסלול
+                () -> getState().Speeds,          // המהירות הנוכחית, ביחס לרובוט
+                (speeds, feedforwards) -> setControl(   // איך לנהוג
+                    m_pathApplyRobotSpeeds.withSpeeds(speeds)
+                        .withWheelForceFeedforwardsX(feedforwards.robotRelativeForcesX())
+                        .withWheelForceFeedforwardsY(feedforwards.robotRelativeForcesY())
+                ),
+                new PPHolonomicDriveController(
+                    // כמה חזק לתקן סטייה במיקום, וכמה בזווית. אלה ערכי התחלה לכוונון
+                    new PIDConstants(10, 0, 0),
+                    new PIDConstants(7, 0, 0)
+                ),
+                config,
+                // בברית האדומה המגרש משתקף, אז PathPlanner הופך את המסלול לבד
+                () -> DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red,
+                this
+            );
+        } catch (Exception ex) {
+            DriverStation.reportError(
+                "Failed to load PathPlanner config and configure AutoBuilder",
+                ex.getStackTrace()
+            );
         }
     }
 

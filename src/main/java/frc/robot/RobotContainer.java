@@ -9,7 +9,14 @@ import static edu.wpi.first.units.Units.*;
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 
+import com.pathplanner.lib.auto.AutoBuilder;
+
+import java.util.function.DoubleSupplier;
+
 import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
@@ -19,6 +26,8 @@ import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.CollectorSubsystem;
 import frc.robot.subsystems.CommandSwerveDrivetrain;
 import frc.robot.subsystems.IndexerSubsystem;
+import frc.robot.subsystems.KickerSubsystem;
+import frc.robot.subsystems.ShooterSubsystem;
 
 /**
  * כאן "מרכיבים" את הרובוט: יוצרים את כל המערכות ומחברים אותן לכפתורים בשלט.
@@ -27,6 +36,11 @@ public class RobotContainer {
     // מהירות מקסימלית של הרובוט (מטר/שנייה) ומהירות סיבוב מקסימלית (רדיאנים/שנייה)
     private double MaxSpeed = 1.0 * TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
     private double MaxAngularRate = RotationsPerSecond.of(0.75).in(RadiansPerSecond); // 3/4 of a rotation per second max angular velocity
+
+    //המהירות של הקיקר
+    private double kickerSpeed = 1.0;
+    //המהירות של הירי
+    private static final double SHOOT_RPS = 40;
 
     /* Setting up bindings for necessary control of the swerve drive platform */
     // "בקשות" לסוורב - כל אחת היא דרך אחרת לנהוג:
@@ -39,7 +53,8 @@ public class RobotContainer {
 
     private final Telemetry logger = new Telemetry(MaxSpeed); // שולח נתוני נסיעה לדשבורד ולוגים
 
-    private final CommandPS5Controller joystick = new CommandPS5Controller(0); // שלט PS5 בפורט 0
+    private final CommandPS5Controller joystick1 = new CommandPS5Controller(0);
+    private final CommandPS5Controller joystick2 = new CommandPS5Controller(1); // שלט PS5 בפורט 0
 
     // הסוורב עצמו - נבנה מההגדרות ב-TunerConstants
     public final CommandSwerveDrivetrain drivetrain = TunerConstants.createDrivetrain();
@@ -47,11 +62,34 @@ public class RobotContainer {
     // מערכת האיסוף (זרוע + רולרים)
     public final CollectorSubsystem collector = new CollectorSubsystem();
 
+    //הקיקר של הירי
+    public final KickerSubsystem kicker = new KickerSubsystem();
+
+    //ירי
+    public final ShooterSubsystem shooter = new ShooterSubsystem();
+
     // האינדקסר - מערכת נפרדת, אבל עוקב אחרי הרולרים של האיסוף
     public final IndexerSubsystem indexer = new IndexerSubsystem();
 
+    /** בורר האוטונומי. מופיע בדשבורד ומתמלא לבד בכל ה-Autos מאפליקציית PathPlanner. */
+    private final SendableChooser<Command> autoChooser;
+
     public RobotContainer() {
         configureBindings();
+
+        SendableChooser<Command> chooser;
+        try {
+            // סורק את src/main/deploy/pathplanner ומוסיף כל Auto לרשימה
+            chooser = AutoBuilder.buildAutoChooser();
+        } catch (Exception ex) {
+            // עוד אין הגדרות PathPlanner (לא פתחו את האפליקציה) - ממשיכים בלי
+            DriverStation.reportWarning("PathPlanner autos not available: " + ex.getMessage(), false);
+            chooser = new SendableChooser<>();
+        }
+        // תמיד זמין כגיבוי, גם בלי PathPlanner
+        chooser.addOption("Drive forward 5s", driveForwardAuto());
+        autoChooser = chooser;
+        SmartDashboard.putData("Auto Mode", autoChooser);
     }
 
     private void configureBindings() {
@@ -61,9 +99,9 @@ public class RobotContainer {
         drivetrain.setDefaultCommand(
             // Drivetrain will execute this command periodically
             drivetrain.applyRequest(() ->
-                drive.withVelocityX(-joystick.getLeftY() * MaxSpeed) // Drive forward with negative Y (forward)
-                    .withVelocityY(-joystick.getLeftX() * MaxSpeed) // Drive left with negative X (left)
-                    .withRotationalRate(-joystick.getRightX() * MaxAngularRate) // Drive counterclockwise with negative X (left)
+                drive.withVelocityX(-joystick1.getLeftY() * MaxSpeed) // Drive forward with negative Y (forward)
+                    .withVelocityY(-joystick1.getLeftX() * MaxSpeed) // Drive left with negative X (left)
+                    .withRotationalRate(-joystick1.getRightX() * MaxAngularRate) // Drive counterclockwise with negative X (left)
             )
         );
 
@@ -79,18 +117,62 @@ public class RobotContainer {
         indexer.setDefaultCommand(indexer.follow(collector::getRollerVolts));
 
         // L2: איסוף - פותח ומושך כדורים פנימה. לחיצה נוספת סוגרת
-        joystick.L2().onTrue(collector.toggle());
+        joystick1.L2().onTrue(collector.toggle());
         // R2: פליטה - אותו דבר, רק שהרולרים והאינדקסר מסתובבים הפוך
-        joystick.R2().onTrue(collector.toggleEject());
+        joystick1.R2().onTrue(collector.toggleEject());
+
+
+        //עוצר את הרולרים
+        /* 
+        joystick1.triangle().onTrue(Commands.runOnce(() -> {
+            collector.stopRollers();
+        }, collector));
+        */
+
+        
+        
+//יורה מהאיסוף - המהירות כתובה כאן
+        joystick2.R2().whileTrue(shootAt(() -> 40));
+
+        //יורה מהטראנץ - המהירות כתובה כאן
+        joystick2.L2().whileTrue(shootAt(() -> 70));
+
+        //מוסר חזק - לכיול: המהירות נלקחת מ-Shooter/Target RPS בדשבורד, ואפשר לשנות אותה בלי להעלות קוד
+        joystick2.cross().whileTrue(shootAt(shooter::getTargetRps));
+
+        // מפמפם שמפסיקים ללחוץ אז זה פותח
+        joystick2.triangle().whileTrue(collector.pump());
 
         // לחיצה על ה-Touchpad: "מאפס" את הכיוון - לאן שהרובוט פונה עכשיו זה "קדימה"
-        joystick.touchpad().onTrue(drivetrain.runOnce(drivetrain::seedFieldCentric));
+        joystick1.touchpad().onTrue(drivetrain.runOnce(drivetrain::seedFieldCentric));
 
         drivetrain.registerTelemetry(logger::telemeterize); // מחבר את ה-Telemetry לסוורב
     }
 
-    // האוטונומי: מאפס כיוון, נוסע קדימה לאט (0.5 מ'/ש') 5 שניות, ועוצר
+    /**
+     * ירי במהירות שנותנים: הירי מאיץ -> כשהגיע למהירות הקיקר מתחיל -> רבע שנייה אחריו האינדקסר.
+     * כשהאינדקסר מתחיל, גם האיסוף מתחיל לפמפם.
+     * אותה מהירות משמשת גם לסיבוב וגם לבדיקה "הגיע למהירות", אז אי אפשר שיהיו שני מספרים שונים.
+     */
+    private Command shootAt(DoubleSupplier rps) {
+        return shooter.runEnd(() -> shooter.setVelocity(rps.getAsDouble()), shooter::stop)
+            .alongWith(
+                Commands.waitUntil(() -> shooter.atVelocity(rps.getAsDouble())).andThen( // מחכה למהירות
+                    kicker.runEnd(() -> kicker.setSpeed(kickerSpeed), kicker::stop)
+                        .alongWith(
+                            Commands.waitSeconds(0.25).andThen(
+                                indexer.runEnd(() -> indexer.setSpeed(1), indexer::stop)
+                                    .alongWith(collector.pump()))))); // הפימפום מתחיל יחד עם האינדקסר
+    }
+
+    /** מחזיר את האוטונומי שנבחר בדשבורד. */
     public Command getAutonomousCommand() {
+        Command selected = autoChooser.getSelected();
+        return selected != null ? selected : Commands.none();
+    }
+
+    // אוטונומי גיבוי בלי PathPlanner: מאפס כיוון, נוסע קדימה לאט (0.5 מ'/ש') 5 שניות, ועוצר
+    private Command driveForwardAuto() {
         // Simple drive forward auton
         final var idle = new SwerveRequest.Idle();
         return Commands.sequence(

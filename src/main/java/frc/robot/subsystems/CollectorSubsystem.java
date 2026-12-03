@@ -18,6 +18,9 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * מערכת האיסוף: זרוע ליניארית שנפתחת החוצה, ובסופה רולרים שמכניסים כדורים.
  */
@@ -61,7 +64,7 @@ public class CollectorSubsystem extends SubsystemBase {
   private static final double MOVE_TIMEOUT_SECONDS = 2.0;
 
   // ---------------- מתח לרולרים ----------------
-  private static final double INTAKE_VOLTS = 8.0;  // הכנסת כדורים
+  private static final double INTAKE_VOLTS = 12.0;  // הכנסת כדורים
   private static final double EJECT_VOLTS = -6.0;  // הוצאת כדורים
 
   /** מה ביקשנו בלחיצה האחרונה על כפתור ההחלפה. מתחילים סגור. */
@@ -114,7 +117,7 @@ public class CollectorSubsystem extends SubsystemBase {
     extendConfig.Voltage.PeakReverseVoltage = -6;
     // Motion Magic: מהירות מקסימלית 1 מ'/ש' ותאוצה 3 מ'/ש²
     extendConfig.MotionMagic.MotionMagicCruiseVelocity = 1.0;
-    extendConfig.MotionMagic.MotionMagicAcceleration = 3.0;
+    extendConfig.MotionMagic.MotionMagicAcceleration = 6.0;
 
     extendMotor.getConfigurator().apply(extendConfig); // שולח את ההגדרות למנוע
 
@@ -293,5 +296,46 @@ public class CollectorSubsystem extends SubsystemBase {
   /** R2: פליטה. אותו דבר, רק שהרולרים והאינדקסר מסתובבים הפוך. */
   public Command toggleEject() {
     return ejectToggle;
+  }
+
+  // ---------------- פימפום ----------------
+  private static final double PUMP_FIRST_DEPTH_METERS = 0.1; // בפעם הראשונה נסגר 4 ס"מ
+  private static final double PUMP_STEP_METERS = 0.05;        // כל פעם עוד 2 ס"מ: 4, 6, 8...
+  private static final double PUMP_TOLERANCE_METERS = 0.005;  // כמה קרוב נחשב "הגיע" (5 מ"מ)
+  private static final double PUMP_MOVE_TIMEOUT_SECONDS = 0.5; // תנועה מלאה ~0.9 שנ'. אם משהו חוסם - ממשיך הלאה
+  // הקצוות של הפימפום. לפי המדידה: סגור לגמרי = 0.002, פתוח לגמרי = 0.524.
+  // עוצרים קצת לפני, כדי לא לדחוף בעצירה המכנית ולחכות לטיימאאוט בכל פעם
+  private static final double PUMP_OPEN_METERS = 0.50;
+  private static final double PUMP_CLOSED_METERS = 0.03;
+
+  /** נוסע למיקום אחד, ונגמר כשהגיע או אחרי חצי שנייה. */
+  private Command pump(double meters) {
+    return run(() -> setExtension(meters))
+        .until(() -> Math.abs(getExtensionMeters() - meters) < PUMP_TOLERANCE_METERS)
+        .withTimeout(PUMP_MOVE_TIMEOUT_SECONDS);
+  }
+
+  /**
+   * פימפום שגדל: נסגר 4 ס"מ ונפתח עד הסוף, נסגר 6 ס"מ ונפתח, וכן הלאה,
+   * עד שהוא נסגר לגמרי. מאז ממשיך סגור-פתוח מלא עד שעוזבים את הכפתור.
+   * כשעוזבים - הזרוע נשארת פתוחה. לחבר עם whileTrue.
+   * הכול נבנה פעם אחת מראש, כדי שהלחיצה לא תאט את הלולאה.
+   */
+  public Command pump() {
+    List<Command> steps = new ArrayList<>();
+    double fullDepth = PUMP_OPEN_METERS - PUMP_CLOSED_METERS;
+    for (double depth = PUMP_FIRST_DEPTH_METERS; depth < fullDepth; depth += PUMP_STEP_METERS) {
+      steps.add(pump(PUMP_OPEN_METERS - depth)); // נסגר קצת
+      steps.add(pump(PUMP_OPEN_METERS));         // נפתח עד הסוף
+    }
+
+    Command growing = Commands.sequence(steps.toArray(new Command[0]));
+    Command fullCycles = Commands.sequence(
+        pump(PUMP_CLOSED_METERS),
+        pump(PUMP_OPEN_METERS)
+    ).repeatedly();
+
+    return growing.andThen(fullCycles)
+        .finallyDo(() -> setExtension(PUMP_OPEN_METERS));
   }
 }

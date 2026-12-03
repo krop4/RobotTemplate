@@ -52,6 +52,10 @@ public class IndexerSubsystem extends SubsystemBase {
     motor.setControl(request.withOutput(volts));
   }
 
+  public void setSpeed(double speed){
+    motor.set(speed);
+  }
+
   public void stop() {
     setVolts(0);
   }
