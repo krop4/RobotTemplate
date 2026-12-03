@@ -154,6 +154,8 @@ public class CollectorSubsystem extends SubsystemBase {
     // הערך הגולמי של הפין. אם הוא לא משתנה בכלל כשמקרבים מגנט - הבעיה בחיווט
     SmartDashboard.putBoolean("Collector/switch raw", closedSwitch.get());
     SmartDashboard.putNumber("Collector/extension (m)", getExtensionMeters());
+    // לנהגים: האם האיסוף פתוח לפחות 2/3 מהדרך. לשים ב-Elastic כ-Boolean Box
+    SmartDashboard.putBoolean("Collector/Intake Open", isOpen());
     SmartDashboard.putNumber("Collector/left roller volts", leftRoller.getMotorVoltage().getValueAsDouble());
     SmartDashboard.putNumber("Collector/right roller volts", rightRoller.getMotorVoltage().getValueAsDouble());
   }
@@ -177,6 +179,14 @@ public class CollectorSubsystem extends SubsystemBase {
   /** האם החיישן המגנטי מזהה שהזרוע סגורה. */
   public boolean atClosedSwitch() {
     return SWITCH_PRESSED_WHEN_LOW != closedSwitch.get();
+  }
+
+  /** האיסוף נחשב "פתוח" מ-2/3 מכל התזוזה של המסילה (~0.35 מ'). */
+  private static final double OPEN_THRESHOLD_METERS = FULL_TRAVEL_METERS * 2.0 / 3.0;
+
+  /** האם האיסוף פתוח, לפי המיקום האמיתי של הזרוע. */
+  public boolean isOpen() {
+    return getExtensionMeters() > OPEN_THRESHOLD_METERS;
   }
 
   /** כמה הזרוע פתוחה עכשיו, במטרים. */
