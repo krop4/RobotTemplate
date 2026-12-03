@@ -137,6 +137,7 @@ public class RobotContainer {
         //יורה מהטראנץ - המהירות כתובה כאן
         joystick2.L2().whileTrue(shootAt(() -> 41));
 
+        //מסירה לרחוק
         //מוסר חזק - לכיול: המהירות נלקחת מ-Shooter/Target RPS בדשבורד, ואפשר לשנות אותה בלי להעלות קוד
         joystick2.cross().whileTrue(shootAt(shooter::getTargetRps));
 
