@@ -10,6 +10,7 @@ import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 
 import com.pathplanner.lib.auto.AutoBuilder;
+import com.pathplanner.lib.auto.NamedCommands;
 
 import java.util.function.DoubleSupplier;
 
@@ -76,6 +77,13 @@ public class RobotContainer {
 
     public RobotContainer() {
         configureBindings();
+
+        // פקודות לאוטונומי של PathPlanner. השם כאן חייב להיות זהה בדיוק לשם באפליקציה.
+        // חייב להיות לפני buildAutoChooser, אחרת ה-Autos נטענים בלי הפקודות.
+        // collect: פותח את האיסוף ומדליק רולרים. נגמר כשהזרוע פתוחה, הרולרים ממשיכים לעבוד
+        NamedCommands.registerCommand("collect", collector.openAndStart());
+        // shoot: יורה 3 שניות במהירות של הירי מהאיסוף (40), ואז ממשיכים לחלק הבא
+        NamedCommands.registerCommand("shoot", shootAt(() -> 40).withTimeout(3.0));
 
         SendableChooser<Command> chooser;
         try {
