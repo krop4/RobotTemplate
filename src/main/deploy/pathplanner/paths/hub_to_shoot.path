@@ -3,45 +3,34 @@
   "waypoints": [
     {
       "anchor": {
-        "x": 0.6361911554935251,
-        "y": 5.956390870185143
+        "x": 3.5159570661896247,
+        "y": 4.043112701252236
       },
       "prevControl": null,
       "nextControl": {
-        "x": 0.8998708399997191,
-        "y": 5.958976114588675
+        "x": 2.236389583199931,
+        "y": 4.043112701252236
       },
       "isLocked": false,
-      "linkedName": "depot"
+      "linkedName": "start middle"
     },
     {
       "anchor": {
-        "x": 2.1111982881597715,
-        "y": 4.6495863052781745
+        "x": 1.753399365111684,
+        "y": 4.043112701252236
       },
       "prevControl": {
-        "x": 1.2910343892410001,
-        "y": 5.2034138474699985
+        "x": 2.3981097154021063,
+        "y": 4.043112701252236
       },
       "nextControl": null,
       "isLocked": false,
-      "linkedName": null
+      "linkedName": "shoot_from_shit_strait"
     }
   ],
   "rotationTargets": [],
   "constraintZones": [],
-  "pointTowardsZones": [
-    {
-      "fieldPosition": {
-        "x": 4.65,
-        "y": 4.05
-      },
-      "rotationOffset": 0.0,
-      "minWaypointRelativePos": 0.25,
-      "maxWaypointRelativePos": 0.75,
-      "name": "Point Towards Zone"
-    }
-  ],
+  "pointTowardsZones": [],
   "eventMarkers": [],
   "globalConstraints": {
     "maxVelocity": 3.0,
@@ -53,13 +42,13 @@
   },
   "goalEndState": {
     "velocity": 0,
-    "rotation": -16.69924423399363
+    "rotation": 179.36487957490775
   },
   "reversed": false,
   "folder": null,
   "idealStartingState": {
     "velocity": 0,
-    "rotation": -1.5911402711616087
+    "rotation": 180.0
   },
   "useDefaultConstraints": true
 }

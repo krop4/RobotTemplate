@@ -3,13 +3,13 @@
   "waypoints": [
     {
       "anchor": {
-        "x": 1.590067567567886,
-        "y": 4.0247860360361
+        "x": 1.753399365111684,
+        "y": 4.043112701252236
       },
       "prevControl": null,
       "nextControl": {
-        "x": 2.590067567567886,
-        "y": 4.0247860360361
+        "x": 2.753399365111684,
+        "y": 4.043112701252236
       },
       "isLocked": false,
       "linkedName": "shoot_from_shit_strait"
@@ -42,13 +42,13 @@
   },
   "goalEndState": {
     "velocity": 0,
-    "rotation": 0.0
+    "rotation": 180.0
   },
   "reversed": false,
   "folder": null,
   "idealStartingState": {
     "velocity": 0,
-    "rotation": 0.0
+    "rotation": 179.36487957490775
   },
   "useDefaultConstraints": true
 }

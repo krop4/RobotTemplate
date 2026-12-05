@@ -20,7 +20,7 @@
         "y": 5.973935599284436
       },
       "prevControl": {
-        "x": 1.9583184257602861,
+        "x": 1.9583184257602864,
         "y": 6.152415026833633
       },
       "nextControl": null,
@@ -48,7 +48,7 @@
   "folder": null,
   "idealStartingState": {
     "velocity": 0,
-    "rotation": 0.0
+    "rotation": 180.0
   },
   "useDefaultConstraints": true
 }

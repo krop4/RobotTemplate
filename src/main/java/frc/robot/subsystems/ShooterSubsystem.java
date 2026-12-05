@@ -33,8 +33,8 @@ public class ShooterSubsystem extends SubsystemBase {
   // המספרים כאן הם רק ההתחלה: אחרי כל העלאה או הפעלה מחדש הם חוזרים לכאן
   private static final String TARGET_KEY = "Shooter/Target RPS";
   private static final String READY_KEY = "Shooter/Ready %";
-  private static final double DEFAULT_TARGET_RPS = 40;
-  private static final double DEFAULT_READY_PERCENT = 90; // מתחילים לירות ב-90% מהמהירות
+  private static final double DEFAULT_TARGET_RPS = 70;
+  private static final double DEFAULT_READY_PERCENT = 93; // מתחילים לירות ב-90% מהמהירות
 
   private final VelocityVoltage velocityRequest = new VelocityVoltage(0);
 

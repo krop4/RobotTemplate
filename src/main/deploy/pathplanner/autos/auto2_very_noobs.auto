@@ -7,19 +7,19 @@
         {
           "type": "path",
           "data": {
-            "pathName": "noob midel"
+            "pathName": "hub_to_shoot"
           }
         },
         {
           "type": "wait",
           "data": {
-            "waitTime": 3.0
+            "waitTime": 1.0
           }
         },
         {
-          "type": "path",
+          "type": "named",
           "data": {
-            "pathName": "New Path"
+            "name": "shoot"
           }
         }
       ]
