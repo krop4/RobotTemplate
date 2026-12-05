@@ -82,7 +82,7 @@ public class RobotContainer {
         // חייב להיות לפני buildAutoChooser, אחרת ה-Autos נטענים בלי הפקודות.
         // collect: פותח את האיסוף ומדליק רולרים. נגמר כשהזרוע פתוחה, הרולרים ממשיכים לעבוד
         NamedCommands.registerCommand("collect", collector.openAndStart());
-        // shoot: יורה 3 שניות במהירות של הירי מהאיסוף (40), ואז ממשיכים לחלק הבא
+        // shoot: יורה 3 שניות במהירות של הירי מהטיפוס (40), ואז ממשיכים לחלק הבא
         NamedCommands.registerCommand("shoot", shootAt(() -> 40).withTimeout(3.0));
 
         SendableChooser<Command> chooser;
@@ -139,7 +139,7 @@ public class RobotContainer {
 
         
         
-//יורה מהאיסוף - המהירות כתובה כאן
+//יורה מהטיפוס - המהירות כתובה כאן
         joystick2.R2().whileTrue(shootAt(() -> 40));
 
         //יורה מהטראנץ - המהירות כתובה כאן

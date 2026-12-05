@@ -34,7 +34,7 @@ public class ShooterSubsystem extends SubsystemBase {
   private static final String TARGET_KEY = "Shooter/Target RPS";
   private static final String READY_KEY = "Shooter/Ready %";
   private static final double DEFAULT_TARGET_RPS = 70;
-  private static final double DEFAULT_READY_PERCENT = 93; // מתחילים לירות ב-90% מהמהירות
+  private static final double DEFAULT_READY_PERCENT = 93; // מתחילים לירות ב-93% מהמהירות
 
   private final VelocityVoltage velocityRequest = new VelocityVoltage(0);
 
@@ -93,7 +93,7 @@ public class ShooterSubsystem extends SubsystemBase {
     motorL2.setControl(velocityRequest.withVelocity(-rps));
   }
 
-  // אם כל ארבעת המנועים הגיעו בערך למהירות: לפחות "Ready %" מהיעד (ברירת מחדל 90%)
+  // אם כל ארבעת המנועים הגיעו בערך למהירות: לפחות "Ready %" מהיעד (ברירת מחדל 93%)
   public boolean atVelocity(double rps){
     double minRps = Math.abs(rps) * SmartDashboard.getNumber(READY_KEY, DEFAULT_READY_PERCENT) / 100.0;
     return isFastEnough(motorR1, minRps) && isFastEnough(motorR2, minRps)
